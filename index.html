@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Carnet de Rêves</title>
+<meta name="theme-color" content="#14162B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rêves">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14162B;
+    --bg-grad: #1a1740;
+    --surface: #1E2140;
+    --surface-2: #262a4d;
+    --border: #33375c;
+    --text: #EDEBF7;
+    --text-dim: #9C9BC4;
+    --text-faint: #6b6f96;
+    --accent: #7C83FD;
+    --accent-2: #5EEAD4;
+    --gold: #F0C674;
+    --rose: #E8697D;
+    --radius: 18px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background: radial-gradient(circle at 50% -10%, #232659 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+  h1,h2,h3,.serif{ font-family: 'Fraunces', serif; font-weight: 600; letter-spacing: -0.01em; }
+  ::selection{ background: var(--accent); color: #14162B; }
+  button{ font-family: inherit; }
+  input, textarea{ font-family: inherit; }
+
+  #app{ max-width: 560px; margin: 0 auto; padding: calc(var(--safe-top) + 18px) 18px calc(90px + var(--safe-bottom)); min-height: 100vh; }
+
+  .view{ display:none; animation: fadein .35s ease; }
+  .view.active{ display:block; }
+  @keyframes fadein{ from{ opacity:0; transform: translateY(6px);} to{opacity:1; transform:none;} }
+
+  .page-title{ font-size: 28px; margin: 4px 0 4px; }
+  .page-sub{ color: var(--text-dim); font-size: 14px; margin: 0 0 22px; }
+
+  /* ---- Cards ---- */
+  .card{
+    background: linear-gradient(160deg, var(--surface), var(--surface-2));
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .dream-card .meta{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .dream-card .date-badge{ font-size:12px; color: var(--accent-2); letter-spacing:.03em; }
+  .dream-card .lucid-badge{ font-size: 11px; background: rgba(240,198,116,.15); color: var(--gold); border:1px solid rgba(240,198,116,.4); padding: 2px 8px; border-radius: 20px; }
+  .dream-card p.text{ margin: 6px 0 10px; line-height:1.55; font-size: 15px; color: var(--text); white-space: pre-wrap; }
+  .tag-row{ display:flex; flex-wrap:wrap; gap:6px; }
+  .tag{
+    font-size: 12px; padding: 4px 10px; border-radius: 20px;
+    background: rgba(124,131,253,.12); color: var(--accent);
+    border: 1px solid rgba(124,131,253,.35);
+  }
+  .tag.manual{ background: rgba(94,234,212,.1); color: var(--accent-2); border-color: rgba(94,234,212,.35); }
+  .tag.clickable{ cursor:pointer; }
+
+  /* ---- Stats mini on home ---- */
+  .stats-row{ display:flex; gap:10px; margin-bottom: 20px; }
+  .stat-box{ flex:1; background: var(--surface); border:1px solid var(--border); border-radius: 16px; padding: 14px 10px; text-align:center; }
+  .stat-box .num{ font-family:'Fraunces',serif; font-size: 26px; color: var(--accent-2); }
+  .stat-box .label{ font-size: 11px; color: var(--text-dim); margin-top:2px; }
+
+  .empty{ text-align:center; padding: 40px 10px; color: var(--text-dim); }
+  .empty .moon-icon{ margin: 0 auto 14px; }
+
+  /* ---- Nav bar ---- */
+  nav.tabbar{
+    position: fixed; bottom:0; left:0; right:0;
+    background: rgba(20,22,43,.85);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    padding: 8px 10px calc(10px + var(--safe-bottom));
+    display:flex; justify-content: space-around; align-items:center;
+    z-index: 50;
+  }
+  .tab-btn{
+    background:none; border:none; color: var(--text-faint);
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    font-size: 10px; padding: 4px 8px; border-radius: 12px; transition: color .2s;
+  }
+  .tab-btn.active{ color: var(--accent-2); }
+  .tab-btn svg{ width:22px; height:22px; }
+  .fab{
+    position: fixed; right: 20px; bottom: calc(84px + var(--safe-bottom));
+    width: 56px; height:56px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border:none; color:#14162B; font-size:28px; font-weight:600;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 8px 24px rgba(124,131,253,.4);
+    z-index: 60;
+  }
+  .fab:active{ transform: scale(.94); }
+
+  /* ---- Forms ---- */
+  textarea#dreamText{
+    width:100%; min-height: 180px; resize: vertical;
+    background: var(--surface); border:1px solid var(--border); border-radius: 16px;
+    color: var(--text); padding: 16px; font-size:16px; line-height:1.5;
+  }
+  textarea#dreamText:focus, input:focus{ outline: 1px solid var(--accent); border-color: var(--accent); }
+  .field-label{ font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing:.08em; margin: 18px 0 8px; display:block; }
+  .mic-hint{ display:flex; align-items:center; gap:8px; color: var(--text-faint); font-size:12px; margin-top:8px; }
+  input.tag-input{
+    background: var(--surface); border:1px solid var(--border); border-radius: 20px;
+    color: var(--text); padding: 10px 16px; font-size:14px; width: 100%;
+  }
+  .lucid-toggle{ display:flex; align-items:center; gap:10px; margin-top:16px; background:var(--surface); border:1px solid var(--border); padding:12px 16px; border-radius:16px; }
+  .lucid-toggle input{ width:20px; height:20px; accent-color: var(--gold); }
+  .autotags-preview{ margin-top:10px; }
+  .btn-primary{
+    width:100%; padding: 15px; margin-top: 22px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color:#14162B; border:none; border-radius: 16px; font-weight:600; font-size:15px;
+  }
+  .btn-primary:active{ transform: scale(.98); }
+  .btn-secondary{
+    width:100%; padding: 13px; margin-top: 10px; background: transparent;
+    color: var(--rose); border:1px solid var(--rose); border-radius: 16px; font-size:14px;
+  }
+  .btn-ghost{
+    background: var(--surface); border:1px solid var(--border); color: var(--text-dim);
+    border-radius: 12px; padding: 8px 14px; font-size: 13px;
+  }
+
+  /* ---- Search ---- */
+  .search-bar{ display:flex; gap:8px; margin-bottom:16px; }
+  .search-bar input{ flex:1; background: var(--surface); border:1px solid var(--border); border-radius: 20px; padding: 12px 16px; color: var(--text); font-size:14px; }
+
+  /* ---- Calendar ---- */
+  .cal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom: 14px; }
+  .cal-header button{ background: var(--surface); border:1px solid var(--border); color: var(--text); border-radius: 12px; width:36px; height:36px; font-size: 16px; }
+  .cal-grid{ display:grid; grid-template-columns: repeat(7,1fr); gap:6px; }
+  .cal-dow{ text-align:center; font-size:11px; color: var(--text-faint); padding-bottom:6px; }
+  .cal-day{
+    aspect-ratio: 1; border-radius: 12px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:2px; background: var(--surface);
+    border: 1px solid var(--border); font-size:11px; color: var(--text-dim); position:relative;
+  }
+  .cal-day.today{ border-color: var(--accent); }
+  .cal-day.empty-cell{ background:transparent; border:none; }
+  .cal-day.has-dream{ background: rgba(124,131,253,.14); border-color: rgba(124,131,253,.4); color: var(--text); }
+  .cal-day.has-lucid{ background: rgba(240,198,116,.12); border-color: rgba(240,198,116,.5); }
+  .cal-day svg{ width:16px; height:16px; }
+
+  /* ---- Stats view ---- */
+  .theme-bar-row{ margin-bottom: 12px; }
+  .theme-bar-label{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
+  .theme-bar-track{ height:8px; background: var(--surface-2); border-radius:6px; overflow:hidden; }
+  .theme-bar-fill{ height:100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius:6px; }
+
+  /* ---- Modal ---- */
+  .modal-backdrop{
+    position:fixed; inset:0; background: rgba(10,10,20,.6); backdrop-filter: blur(4px);
+    display:none; align-items:flex-end; justify-content:center; z-index:100;
+  }
+  .modal-backdrop.active{ display:flex; }
+  .modal-sheet{
+    background: var(--bg-grad); border:1px solid var(--border); border-radius: 24px 24px 0 0;
+    width:100%; max-width:560px; max-height: 85vh; overflow-y:auto;
+    padding: 22px 20px calc(28px + var(--safe-bottom));
+    animation: slideup .3s ease;
+  }
+  @keyframes slideup{ from{ transform: translateY(30px); opacity:0;} to{transform:none; opacity:1;} }
+  .modal-close{ display:block; margin: 0 auto 14px; width:36px; height:4px; border-radius:4px; background: var(--border); border:none; }
+
+  a, .link{ color: var(--accent-2); }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ============ ACCUEIL ============ -->
+  <section id="view-home" class="view active">
+    <h1 class="page-title">Bonne nuit 🌙</h1>
+    <p class="page-sub" id="home-date"></p>
+
+    <div class="stats-row" id="home-stats"></div>
+
+    <h3 style="margin-bottom:10px;">À te remémorer avant de dormir</h3>
+    <div id="home-recap"></div>
+  </section>
+
+  <!-- ============ NOUVEAU RÊVE ============ -->
+  <section id="view-new" class="view">
+    <h1 class="page-title">Nouveau rêve</h1>
+    <p class="page-sub">Note-le dès le réveil, tant que c'est frais.</p>
+
+    <span class="field-label">Ton rêve</span>
+    <textarea id="dreamText" placeholder="Raconte ce dont tu te souviens…" autofocus></textarea>
+    <div class="mic-hint">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+      Astuce : appuie sur le micro du clavier pour dicter à voix haute.
+    </div>
+
+    <div class="autotags-preview" id="autotag-preview"></div>
+
+    <span class="field-label">Ajouter un tag</span>
+    <input class="tag-input" id="manualTagInput" placeholder="ex: voyage, montagne… puis Entrée">
+    <div class="tag-row" id="manualTagList" style="margin-top:10px;"></div>
+
+    <label class="lucid-toggle">
+      <input type="checkbox" id="lucidCheckbox">
+      <span>✨ C'était un rêve lucide</span>
+    </label>
+
+    <button class="btn-primary" id="saveDreamBtn">Enregistrer le rêve</button>
+  </section>
+
+  <!-- ============ JOURNAL ============ -->
+  <section id="view-journal" class="view">
+    <h1 class="page-title">Journal</h1>
+    <p class="page-sub" id="journal-count"></p>
+    <div class="search-bar">
+      <input id="searchInput" placeholder="Rechercher un mot, un tag…">
+    </div>
+    <div class="tag-row" id="filterTagRow" style="margin-bottom:16px;"></div>
+    <div id="journal-list"></div>
+  </section>
+
+  <!-- ============ CALENDRIER ============ -->
+  <section id="view-calendar" class="view">
+    <h1 class="page-title">Calendrier</h1>
+    <p class="page-sub">Chaque lune = une nuit où tu as noté un rêve.</p>
+    <div class="cal-header">
+      <button id="calPrev">‹</button>
+      <strong id="calLabel" class="serif"></strong>
+      <button id="calNext">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </section>
+
+  <!-- ============ STATISTIQUES ============ -->
+  <section id="view-stats" class="view">
+    <h1 class="page-title">Récurrences</h1>
+    <p class="page-sub">Ce qui revient le plus dans tes rêves.</p>
+    <div class="stats-row" id="stats-top"></div>
+    <h3 style="margin-bottom:12px;">Thèmes les plus fréquents</h3>
+    <div id="theme-bars"></div>
+  </section>
+
+</div>
+
+<button class="fab" id="fabNew">+</button>
+
+<nav class="tabbar">
+  <button class="tab-btn" data-view="home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="4"/></svg>
+    Accueil
+  </button>
+  <button class="tab-btn" data-view="journal">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    Journal
+  </button>
+  <button class="tab-btn" data-view="calendar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    Calendrier
+  </button>
+  <button class="tab-btn" data-view="stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    Stats
+  </button>
+</nav>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal-sheet">
+    <button class="modal-close" id="modalClose"></button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= STORAGE ================= */
+  const STORAGE_KEY = 'reves_data_v1';
+  function loadDreams(){
+    try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch(e){ return []; }
+  }
+  function saveDreams(list){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+  let dreams = loadDreams();
+
+  /* ================= TAG DETECTION ================= */
+  const THEMES = {
+    "Vol":        ["voler","volais","volait","envol","planer","plane","ailes","voltige","leviter","levitation"],
+    "Chute":      ["tomber","tombais","tombait","tombe","tombee","chute","degringole","precipice"],
+    "Poursuite":  ["poursuiv","poursuite","courir","courais","fuir","fuite","fuyais","chasse","chassais","traque"],
+    "Eau":        ["eau","mer","ocean","piscine","noyer","noyais","vague","inondation","riviere","nager","nageais"],
+    "École/Examen":["examen","ecole","exam","controle","professeur","classe","cours","etudiant","universite"],
+    "Travail":    ["travail","boulot","bureau","collegue","patron","reunion","taf"],
+    "Famille":    ["famille","mere","pere","maman","papa","frere","soeur","sœur","enfant","fils","fille","grand-mere","grand-pere"],
+    "Maison":     ["maison","chambre","porte","fenetre","escalier","piece","couloir","grenier","cave"],
+    "Mort":       ["mort","mourir","mourrait","tuer","cadavre","enterrement","fantome","defunt"],
+    "Animaux":    ["chien","chat","serpent","animal","loup","oiseau","araignee","insecte","requin","cheval"],
+    "Peur":       ["peur","cauchemar","terreur","angoisse","panique","effrayant","terrifiant"],
+    "Perte de dents": ["dent","dents","dentier","machoire"],
+    "Retard":     ["retard","rater","rate","manque","en retard"],
+    "Transport":  ["voiture","conduire","conduisais","train","avion","bus","route","accident","volant","freins"],
+    "Amour":      ["amour","embrasser","embrassais","aimer","relation","couple","ex-","copine","copain"],
+    "Argent":     ["argent","payer","acheter","billet","monnaie","banque"],
+    "Lucidité":   ["lucide","je savais que je revais","conscient que je revais","reve lucide"]
+  };
+
+  function stripAccents(str){
+    return str.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  }
+  function detectTags(text){
+    const norm = stripAccents(text.toLowerCase());
+    const found = [];
+    for(const theme in THEMES){
+      const stems = THEMES[theme];
+      if(stems.some(stem => norm.includes(stripAccents(stem)))){
+        found.push(theme);
+      }
+    }
+    return found;
+  }
+  function detectLucidHint(text){
+    const norm = stripAccents(text.toLowerCase());
+    return norm.includes('lucide') || norm.includes('je savais que je revais');
+  }
+
+  /* ================= HELPERS ================= */
+  const MOIS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+  const JOURS = ["L","M","M","J","V","S","D"];
+
+  function todayISO(){
+    const d = new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function formatDateLong(iso){
+    const [y,m,d] = iso.split('-').map(Number);
+    const date = new Date(y, m-1, d);
+    const jours = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+    return jours[date.getDay()] + ' ' + d + ' ' + MOIS[m-1];
+  }
+  function moonIconSVG(state){
+    // state: 'empty' | 'dream' | 'lucid'
+    if(state === 'empty'){
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.35"><circle cx="12" cy="12" r="8"/></svg>';
+    }
+    const color = state === 'lucid' ? 'var(--gold)' : 'var(--accent-2)';
+    return `<svg viewBox="0 0 24 24" fill="${color}"><path d="M14 2a10 10 0 1 0 8 16 8 8 0 0 1-8-16z"/></svg>`;
+  }
+
+  function sortedDreams(){
+    return [...dreams].sort((a,b) => (b.date+b.time).localeCompare(a.date+a.time));
+  }
+
+  /* ================= RENDER: HOME ================= */
+  function renderHome(){
+    document.getElementById('home-date').textContent = formatDateLong(todayISO());
+
+    const total = dreams.length;
+    const lucidCount = dreams.filter(d=>d.lucid).length;
+    const streak = computeStreak();
+
+    document.getElementById('home-stats').innerHTML = `
+      <div class="stat-box"><div class="num">${total}</div><div class="label">rêves notés</div></div>
+      <div class="stat-box"><div class="num">${lucidCount}</div><div class="label">lucides</div></div>
+      <div class="stat-box"><div class="num">${streak}</div><div class="label">jours de suite</div></div>
+    `;
+
+    const recent = sortedDreams().slice(0,3);
+    const recapEl = document.getElementById('home-recap');
+    if(recent.length === 0){
+      recapEl.innerHTML = `<div class="empty">Aucun rêve enregistré pour l'instant.<br>Note ton prochain rêve dès le réveil.</div>`;
+      return;
+    }
+    recapEl.innerHTML = recent.map(d => dreamCardHTML(d, false)).join('');
+    bindCardEvents(recapEl);
+  }
+
+  function computeStreak(){
+    if(dreams.length === 0) return 0;
+    const dates = new Set(dreams.map(d=>d.date));
+    let streak = 0;
+    let cursor = new Date();
+    while(true){
+      const iso = cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0')+'-'+String(cursor.getDate()).padStart(2,'0');
+      if(dates.has(iso)){
+        streak++;
+        cursor.setDate(cursor.getDate()-1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function dreamCardHTML(d, truncate){
+    const text = truncate ? (d.text.length>140 ? d.text.slice(0,140)+'…' : d.text) : d.text;
+    const allTags = [...(d.autoTags||[]), ...(d.tags||[])];
+    return `
+    <div class="card dream-card" data-id="${d.id}">
+      <div class="meta">
+        <span class="date-badge mono">${formatDateLong(d.date)} · ${d.time}</span>
+        ${d.lucid ? '<span class="lucid-badge">✨ lucide</span>' : ''}
+      </div>
+      <p class="text">${escapeHTML(text)}</p>
+      <div class="tag-row">
+        ${allTags.map(t=>`<span class="tag ${d.tags && d.tags.includes(t) ? 'manual':''}">${escapeHTML(t)}</span>`).join('')}
+      </div>
+    </div>`;
+  }
+  function escapeHTML(s){
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+  function bindCardEvents(container){
+    container.querySelectorAll('.dream-card').forEach(card=>{
+      card.addEventListener('click', ()=> openDreamModal(card.dataset.id));
+    });
+  }
+
+  /* ================= NEW DREAM VIEW ================= */
+  let manualTags = [];
+  const dreamTextEl = document.getElementById('dreamText');
+  const autotagPreviewEl = document.getElementById('autotag-preview');
+  const manualTagInput = document.getElementById('manualTagInput');
+  const manualTagListEl = document.getElementById('manualTagList');
+  const lucidCheckbox = document.getElementById('lucidCheckbox');
+
+  let autoDetectTimer = null;
+  dreamTextEl.addEventListener('input', ()=>{
+    clearTimeout(autoDetectTimer);
+    autoDetectTimer = setTimeout(()=>{
+      const tags = detectTags(dreamTextEl.value);
+      autotagPreviewEl.innerHTML = tags.length
+        ? `<span class="field-label" style="margin:0 0 6px;">Thèmes détectés</span><div class="tag-row">${tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>`
+        : '';
+      if(!lucidCheckbox.dataset.userSet && detectLucidHint(dreamTextEl.value)){
+        lucidCheckbox.checked = true;
+      }
+    }, 350);
+  });
+  lucidCheckbox.addEventListener('change', ()=> lucidCheckbox.dataset.userSet = '1');
+
+  manualTagInput.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      const val = manualTagInput.value.trim();
+      if(val && !manualTags.includes(val)){
+        manualTags.push(val);
+        renderManualTags();
+      }
+      manualTagInput.value = '';
+    }
+  });
+  function renderManualTags(){
+    manualTagListEl.innerHTML = manualTags.map((t,i)=>
+      `<span class="tag manual clickable" data-i="${i}">${escapeHTML(t)} ✕</span>`
+    ).join('');
+    manualTagListEl.querySelectorAll('.tag').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        manualTags.splice(Number(el.dataset.i),1);
+        renderManualTags();
+      });
+    });
+  }
+
+  document.getElementById('saveDreamBtn').addEventListener('click', ()=>{
+    const text = dreamTextEl.value.trim();
+    if(!text){ dreamTextEl.focus(); return; }
+    const now = new Date();
+    const dream = {
+      id: 'd_'+now.getTime()+'_'+Math.random().toString(36).slice(2,7),
+      date: todayISO(),
+      time: String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0'),
+      text: text,
+      autoTags: detectTags(text),
+      tags: [...manualTags],
+      lucid: lucidCheckbox.checked,
+      createdAt: now.getTime()
+    };
+    dreams.push(dream);
+    saveDreams(dreams);
+    resetNewDreamForm();
+    switchView('home');
+  });
+
+  function resetNewDreamForm(){
+    dreamTextEl.value = '';
+    autotagPreviewEl.innerHTML = '';
+    manualTags = [];
+    renderManualTags();
+    lucidCheckbox.checked = false;
+    delete lucidCheckbox.dataset.userSet;
+  }
+
+  /* ================= JOURNAL VIEW ================= */
+  let activeFilterTag = null;
+  const searchInput = document.getElementById('searchInput');
+  searchInput.addEventListener('input', renderJournal);
+
+  function allTagsUsed(){
+    const set = new Set();
+    dreams.forEach(d=>{ (d.autoTags||[]).forEach(t=>set.add(t)); (d.tags||[]).forEach(t=>set.add(t)); });
+    return [...set];
+  }
+
+  function renderJournal(){
+    document.getElementById('journal-count').textContent = dreams.length + (dreams.length>1 ? ' rêves enregistrés' : ' rêve enregistré');
+
+    const filterRow = document.getElementById('filterTagRow');
+    const tags = allTagsUsed();
+    filterRow.innerHTML = tags.map(t=>
+      `<span class="tag clickable ${activeFilterTag===t?'manual':''}" data-tag="${escapeHTML(t)}">${escapeHTML(t)}</span>`
+    ).join('');
+    filterRow.querySelectorAll('.tag').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        activeFilterTag = activeFilterTag === el.dataset.tag ? null : el.dataset.tag;
+        renderJournal();
+      });
+    });
+
+    const q = stripAccents(searchInput.value.trim().toLowerCase());
+    let list = sortedDreams();
+    if(activeFilterTag){
+      list = list.filter(d => (d.autoTags||[]).includes(activeFilterTag) || (d.tags||[]).includes(activeFilterTag));
+    }
+    if(q){
+      list = list.filter(d => stripAccents(d.text.toLowerCase()).includes(q) ||
+        [...(d.autoTags||[]),...(d.tags||[])].some(t=>stripAccents(t.toLowerCase()).includes(q)));
+    }
+
+    const listEl = document.getElementById('journal-list');
+    if(list.length === 0){
+      listEl.innerHTML = `<div class="empty">Aucun rêve trouvé.</div>`;
+      return;
+    }
+    listEl.innerHTML = list.map(d => dreamCardHTML(d, true)).join('');
+    bindCardEvents(listEl);
+  }
+
+  /* ================= DREAM MODAL (view/edit/delete) ================= */
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const modalContent = document.getElementById('modalContent');
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  modalBackdrop.addEventListener('click', (e)=>{ if(e.target === modalBackdrop) closeModal(); });
+
+  function openDreamModal(id){
+    const d = dreams.find(x=>x.id===id);
+    if(!d) return;
+    const allTags = [...(d.autoTags||[]), ...(d.tags||[])];
+    modalContent.innerHTML = `
+      <div class="meta" style="margin-bottom:10px;">
+        <span class="date-badge mono">${formatDateLong(d.date)} · ${d.time}</span>
+        ${d.lucid ? '<span class="lucid-badge">✨ lucide</span>' : ''}
+      </div>
+      <p class="text" style="font-size:16px;">${escapeHTML(d.text)}</p>
+      <div class="tag-row" style="margin-bottom:20px;">
+        ${allTags.map(t=>`<span class="tag ${d.tags && d.tags.includes(t)?'manual':''}">${escapeHTML(t)}</span>`).join('')}
+      </div>
+      <button class="btn-secondary" id="deleteDreamBtn">Supprimer ce rêve</button>
+    `;
+    modalContent.querySelector('#deleteDreamBtn').addEventListener('click', ()=>{
+      if(confirm('Supprimer définitivement ce rêve ?')){
+        dreams = dreams.filter(x=>x.id!==id);
+        saveDreams(dreams);
+        closeModal();
+        renderAll();
+      }
+    });
+    modalBackdrop.classList.add('active');
+  }
+  function closeModal(){ modalBackdrop.classList.remove('active'); }
+
+  /* ================= CALENDAR VIEW ================= */
+  let calYear, calMonth;
+  (function initCalDate(){
+    const n = new Date();
+    calYear = n.getFullYear(); calMonth = n.getMonth();
+  })();
+  document.getElementById('calPrev').addEventListener('click', ()=>{ calMonth--; if(calMonth<0){calMonth=11; calYear--;} renderCalendar(); });
+  document.getElementById('calNext').addEventListener('click', ()=>{ calMonth++; if(calMonth>11){calMonth=0; calYear++;} renderCalendar(); });
+
+  function renderCalendar(){
+    document.getElementById('calLabel').textContent = MOIS[calMonth] + ' ' + calYear;
+    const grid = document.getElementById('calGrid');
+    grid.innerHTML = JOURS.map(j=>`<div class="cal-dow">${j}</div>`).join('');
+
+    const firstDay = new Date(calYear, calMonth, 1);
+    let startOffset = firstDay.getDay() - 1; // Monday=0
+    if(startOffset < 0) startOffset = 6;
+    const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+    const todayIso = todayISO();
+
+    const byDate = {};
+    dreams.forEach(d=>{
+      if(!byDate[d.date]) byDate[d.date] = [];
+      byDate[d.date].push(d);
+    });
+
+    for(let i=0;i<startOffset;i++){
+      grid.innerHTML += `<div class="cal-day empty-cell"></div>`;
+    }
+    for(let day=1; day<=daysInMonth; day++){
+      const iso = calYear+'-'+String(calMonth+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+      const dayDreams = byDate[iso] || [];
+      const hasLucid = dayDreams.some(d=>d.lucid);
+      const hasDream = dayDreams.length>0;
+      const cls = hasLucid ? 'has-lucid' : (hasDream ? 'has-dream' : '');
+      const isToday = iso === todayIso;
+      grid.innerHTML += `<div class="cal-day ${cls} ${isToday?'today':''}" data-date="${iso}">
+        ${moonIconSVG(hasLucid?'lucid':(hasDream?'dream':'empty'))}
+        <span>${day}</span>
+      </div>`;
+    }
+
+    grid.querySelectorAll('.cal-day[data-date]').forEach(cell=>{
+      cell.addEventListener('click', ()=>{
+        const iso = cell.dataset.date;
+        const dayDreams = byDate[iso];
+        if(dayDreams && dayDreams.length){
+          if(dayDreams.length === 1) openDreamModal(dayDreams[0].id);
+          else openDayListModal(iso, dayDreams);
+        }
+      });
+    });
+  }
+
+  function openDayListModal(iso, list){
+    modalContent.innerHTML = `<h3 class="serif" style="margin-bottom:14px;">${formatDateLong(iso)}</h3>` +
+      list.map(d=>dreamCardHTML(d,true)).join('');
+    bindCardEvents(modalContent);
+    modalBackdrop.classList.add('active');
+  }
+
+  /* ================= STATS VIEW ================= */
+  function renderStats(){
+    const total = dreams.length;
+    const lucidCount = dreams.filter(d=>d.lucid).length;
+    const pct = total ? Math.round(lucidCount/total*100) : 0;
+
+    document.getElementById('stats-top').innerHTML = `
+      <div class="stat-box"><div class="num">${total}</div><div class="label">rêves au total</div></div>
+      <div class="stat-box"><div class="num">${pct}%</div><div class="label">lucides</div></div>
+      <div class="stat-box"><div class="num">${computeStreak()}</div><div class="label">série actuelle</div></div>
+    `;
+
+    const freq = {};
+    dreams.forEach(d=>{
+      [...(d.autoTags||[]), ...(d.tags||[])].forEach(t=>{
+        freq[t] = (freq[t]||0)+1;
+      });
+    });
+    const entries = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,12);
+    const barsEl = document.getElementById('theme-bars');
+    if(entries.length === 0){
+      barsEl.innerHTML = `<div class="empty">Note quelques rêves pour voir apparaître tes thèmes récurrents.</div>`;
+      return;
+    }
+    const max = entries[0][1];
+    barsEl.innerHTML = entries.map(([theme,count])=>`
+      <div class="theme-bar-row">
+        <div class="theme-bar-label"><span>${escapeHTML(theme)}</span><span class="mono" style="color:var(--text-dim)">${count}</span></div>
+        <div class="theme-bar-track"><div class="theme-bar-fill" style="width:${(count/max*100)}%"></div></div>
+      </div>
+    `).join('');
+  }
+
+  /* ================= NAVIGATION ================= */
+  const views = ['home','journal','calendar','stats','new'];
+  function switchView(name){
+    views.forEach(v=>{
+      document.getElementById('view-'+v).classList.toggle('active', v===name);
+    });
+    document.querySelectorAll('.tab-btn').forEach(b=>{
+      b.classList.toggle('active', b.dataset.view === name);
+    });
+    if(name === 'home') renderHome();
+    if(name === 'journal') renderJournal();
+    if(name === 'calendar') renderCalendar();
+    if(name === 'stats') renderStats();
+    window.scrollTo(0,0);
+  }
+  document.querySelectorAll('.tab-btn').forEach(b=>{
+    b.addEventListener('click', ()=> switchView(b.dataset.view));
+  });
+  document.getElementById('fabNew').addEventListener('click', ()=>{
+    switchView('new');
+    setTimeout(()=>dreamTextEl.focus(), 100);
+  });
+
+  function renderAll(){
+    renderHome(); renderJournal(); renderCalendar(); renderStats();
+  }
+
+  // init
+  switchView('home');
+  renderManualTags();
+
+  /* ================= SERVICE WORKER ================= */
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('sw.js').catch(()=>{});
+    });
+  }
+})();
+</script>
+</body>
+</html>
