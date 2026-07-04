@@ -261,6 +261,16 @@
     <div class="stats-row" id="stats-top"></div>
     <h3 style="margin-bottom:12px;">Thèmes les plus fréquents</h3>
     <div id="theme-bars"></div>
+
+    <h3 style="margin:26px 0 12px;">Gérer mes thèmes</h3>
+    <p class="page-sub" style="margin-top:-8px;">Ajoute des mots-clés à un thème existant, ou crée les tiens.</p>
+    <div id="theme-manager"></div>
+    <div class="card" style="margin-top:10px;">
+      <span class="field-label" style="margin-top:0;">Nouveau thème</span>
+      <input class="tag-input" id="newThemeName" placeholder="Nom du thème (ex: Voyage)" style="margin-bottom:8px;">
+      <input class="tag-input" id="newThemeKeywords" placeholder="Mots-clés séparés par des virgules">
+      <button class="btn-primary" id="addThemeBtn" style="margin-top:12px;">Ajouter le thème</button>
+    </div>
   </section>
 
 </div>
@@ -309,7 +319,7 @@
   let dreams = loadDreams();
 
   /* ================= TAG DETECTION ================= */
-  const THEMES = {
+  const BASE_THEMES = {
     "Vol":        ["voler","volais","volait","envol","planer","plane","ailes","voltige","leviter","levitation"],
     "Chute":      ["tomber","tombais","tombait","tombe","tombee","chute","degringole","precipice"],
     "Poursuite":  ["poursuiv","poursuite","courir","courais","fuir","fuite","fuyais","chasse","chassais","traque"],
@@ -332,11 +342,32 @@
   function stripAccents(str){
     return str.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   }
+
+  const CUSTOM_THEMES_KEY = 'reves_custom_themes_v1';
+  function loadCustomThemes(){
+    try{ return JSON.parse(localStorage.getItem(CUSTOM_THEMES_KEY)) || {}; }
+    catch(e){ return {}; }
+  }
+  function saveCustomThemes(obj){
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(obj));
+  }
+  let customThemes = loadCustomThemes();
+
+  function mergedThemes(){
+    const all = {};
+    Object.keys(BASE_THEMES).forEach(k => all[k] = [...BASE_THEMES[k]]);
+    Object.keys(customThemes).forEach(k => {
+      all[k] = (all[k] || []).concat(customThemes[k]);
+    });
+    return all;
+  }
+
   function detectTags(text){
     const norm = stripAccents(text.toLowerCase());
     const found = [];
-    for(const theme in THEMES){
-      const stems = THEMES[theme];
+    const themes = mergedThemes();
+    for(const theme in themes){
+      const stems = themes[theme];
       if(stems.some(stem => norm.includes(stripAccents(stem)))){
         found.push(theme);
       }
@@ -687,7 +718,81 @@
         <div class="theme-bar-track"><div class="theme-bar-fill" style="width:${(count/max*100)}%"></div></div>
       </div>
     `).join('');
+
+    renderThemeManager();
   }
+
+  /* ================= THEME MANAGER ================= */
+  function renderThemeManager(){
+    const el = document.getElementById('theme-manager');
+    const names = Array.from(new Set([...Object.keys(BASE_THEMES), ...Object.keys(customThemes)])).sort();
+    el.innerHTML = names.map(name=>{
+      const baseStems = BASE_THEMES[name] || [];
+      const custStems = customThemes[name] || [];
+      const isPureCustom = !BASE_THEMES[name];
+      return `
+      <div class="card" style="padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong>${escapeHTML(name)}</strong>
+          ${isPureCustom ? `<button class="btn-ghost del-theme" data-name="${escapeHTML(name)}">Supprimer</button>` : ''}
+        </div>
+        <div class="tag-row" style="margin-bottom:8px;">
+          ${baseStems.map(s=>`<span class="tag">${escapeHTML(s)}</span>`).join('')}
+          ${custStems.map(s=>`<span class="tag manual clickable del-kw" data-name="${escapeHTML(name)}" data-kw="${escapeHTML(s)}">${escapeHTML(s)} ✕</span>`).join('')}
+        </div>
+        <input class="tag-input add-kw-input" data-name="${escapeHTML(name)}" placeholder="+ ajouter un mot-clé, puis Entrée">
+      </div>`;
+    }).join('');
+
+    el.querySelectorAll('.del-theme').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(confirm('Supprimer ce thème personnalisé ?')){
+          delete customThemes[btn.dataset.name];
+          saveCustomThemes(customThemes);
+          renderThemeManager();
+        }
+      });
+    });
+    el.querySelectorAll('.del-kw').forEach(chip=>{
+      chip.addEventListener('click', ()=>{
+        const name = chip.dataset.name, kw = chip.dataset.kw;
+        customThemes[name] = (customThemes[name]||[]).filter(x=>x!==kw);
+        if(customThemes[name].length===0 && !BASE_THEMES[name]) delete customThemes[name];
+        saveCustomThemes(customThemes);
+        renderThemeManager();
+      });
+    });
+    el.querySelectorAll('.add-kw-input').forEach(inp=>{
+      inp.addEventListener('keydown', e=>{
+        if(e.key==='Enter'){
+          e.preventDefault();
+          const val = inp.value.trim();
+          if(val){
+            const name = inp.dataset.name;
+            customThemes[name] = customThemes[name] || [];
+            if(!customThemes[name].includes(val)) customThemes[name].push(val);
+            saveCustomThemes(customThemes);
+            renderThemeManager();
+          }
+          inp.value = '';
+        }
+      });
+    });
+  }
+
+  document.getElementById('addThemeBtn').addEventListener('click', ()=>{
+    const nameInput = document.getElementById('newThemeName');
+    const kwInput = document.getElementById('newThemeKeywords');
+    const name = nameInput.value.trim();
+    const kws = kwInput.value.split(',').map(s=>s.trim()).filter(Boolean);
+    if(!name || kws.length===0) return;
+    customThemes[name] = customThemes[name] || [];
+    kws.forEach(k=>{ if(!customThemes[name].includes(k)) customThemes[name].push(k); });
+    saveCustomThemes(customThemes);
+    nameInput.value = '';
+    kwInput.value = '';
+    renderThemeManager();
+  });
 
   /* ================= NAVIGATION ================= */
   const views = ['home','journal','calendar','stats','new'];
